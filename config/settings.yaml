@@ -1,0 +1,5 @@
+data:
+  raw_file: "data/raw/ppauto_pos.csv"   # fichier source CAS Schedule P
+  valuation_year: 1997                   # date d'arrêté
+  n_entities: 10                         # nombre d'entités conservées
+  min_premium: 5000                      # prime nette minimale (milliers USD)

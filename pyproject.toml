@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ifrs17-reserving-platform"
+version = "0.1.0"
+description = "Non-life reserving and IFRS 17 pipeline (Excel to Python migration)"
+requires-python = ">=3.10"
+dependencies = ["numpy", "pandas", "pyyaml", "scipy", "openpyxl", "matplotlib", "streamlit"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
