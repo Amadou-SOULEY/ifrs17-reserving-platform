@@ -11,9 +11,10 @@ dependencies = ["numpy", "pandas", "pyyaml", "scipy", "openpyxl", "matplotlib", 
 
 [project.optional-dependencies]
 dev = ["pytest"]
-
+dashboard = ["streamlit", "plotly"]
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
