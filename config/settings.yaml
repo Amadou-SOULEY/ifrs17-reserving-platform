@@ -1,5 +1,13 @@
 data:
-  raw_file: "data/raw/ppauto_pos.csv"   # fichier source CAS Schedule P
-  valuation_year: null                   # date d'arrêté
-  n_entities: 10                         # nombre d'entités conservées
-  min_premium: 5000                      # prime nette minimale (milliers USD)
+  raw_file: "data/raw/ppauto_pos.csv"
+  valuation_year: null     # null = déduit du fichier
+  n_entities: 10
+  min_premium: 5000
+
+reserving:
+  method: "volume"         # "volume" ou "simple"
+  tail: 1.0                # facteur de queue au-delà du dernier lag
+  floor: 1.0               # plancher des facteurs (null = aucun)
+  factor_n_years: null     # facteurs calculés sur les n survenances récentes (null = toutes)
+  prior_method: "oldest_years"  # a priori BF : "oldest_years" ou "cape_cod"
+  prior_n_years: 3         # nb d'années matures (si prior_method = oldest_years)

@@ -1,4 +1,4 @@
-"""Chain-Ladder sur les payés de chaque entité : contrôles, calcul et rétro-test."""
+"""Chain-Ladder et Bornhuetter-Ferguson sur les payés : contrôles, calcul, rétro-test."""
 from pathlib import Path
 
 import pandas as pd
@@ -16,16 +16,24 @@ from ifrs17_platform.extraction.loader import (
     load_schedule_p,
     select_entities,
 )
+from ifrs17_platform.reserving.bornhuetter_ferguson import (
+    bornhuetter_ferguson,
+    cape_cod_loss_ratio,
+    select_prior_loss_ratio,
+)
 from ifrs17_platform.reserving.chain_ladder import chain_ladder
-from ifrs17_platform.reserving.triangle import to_triangle
+from ifrs17_platform.reserving.triangle import premium_by_accident_year, to_triangle
 
 
 def main() -> None:
-    cfg = yaml.safe_load(open("config/settings.yaml"))["data"]
+    cfg = yaml.safe_load(open("config/settings.yaml"))
+    data_cfg, res_cfg = cfg["data"], cfg["reserving"]
+    method, tail, floor = res_cfg["method"], res_cfg["tail"], res_cfg["floor"]
+    n_fac = res_cfg.get("factor_n_years")   # None = toutes les survenances
 
-    df = load_schedule_p(cfg["raw_file"])
-    valuation_year = cfg.get("valuation_year") or infer_valuation_year(df)
-    df = select_entities(df, cfg["n_entities"], cfg["min_premium"])
+    df = load_schedule_p(data_cfg["raw_file"])
+    valuation_year = data_cfg.get("valuation_year") or infer_valuation_year(df)
+    df = select_entities(df, data_cfg["n_entities"], data_cfg["min_premium"])
     last_lag = int(df["dev_lag"].max())
 
     rows, control_log = [], []
@@ -40,11 +48,19 @@ def main() -> None:
             control_log += [(code, r.check, r.severity, r.passed, r.message) for r in results]
             continue
 
-        # 2) Calcul
-        res = chain_ladder(paid, method="volume", tail=1.0)
+        # 2) Calculs : Chain-Ladder puis Bornhuetter-Ferguson
+        cl = chain_ladder(paid, method, tail, floor, n_fac)
+        premium = premium_by_accident_year(df, code)
+        if res_cfg["prior_method"] == "cape_cod":
+            elr = cape_cod_loss_ratio(paid, premium, method, tail, floor, n_fac)
+        else:
+            elr = select_prior_loss_ratio(
+                paid, premium, res_cfg["prior_n_years"], method, tail, floor, n_fac
+            )
+        bf = bornhuetter_ferguson(paid, premium, elr, method, tail, floor, n_fac)
 
         # 3) Contrôles APRÈS calcul + anomalies
-        results += [check_chain_ladder_consistency(res), check_negative_reserves(res)]
+        results += [check_chain_ladder_consistency(cl, tail), check_negative_reserves(cl)]
         control_log += [(code, r.check, r.severity, r.passed, r.message) for r in results]
         outliers = flag_link_ratio_outliers(paid)
 
@@ -55,27 +71,36 @@ def main() -> None:
         )
         rows.append({
             "entity_code": code,
-            "paid_to_date": res.latest.sum(),
-            "ultimate_cl": res.ultimate.sum(),
-            "reserve_cl": res.reserve.sum(),
+            "paid_to_date": cl.latest.sum(),
+            "reserve_cl": cl.reserve.sum(),
+            "reserve_bf": bf.reserve.sum(),
             "actual_ultimate": actual.sum(),
+            "prior_elr": elr,
             "n_warnings": sum((not r.passed) and r.severity == "WARNING" for r in results),
             "n_outliers": len(outliers),
         })
 
     summary = pd.DataFrame(rows).set_index("entity_code")
     summary["actual_reserve"] = summary["actual_ultimate"] - summary["paid_to_date"]
-    summary["reserve_error_pct"] = 100 * (summary["reserve_cl"] / summary["actual_reserve"] - 1)
+    summary["err_cl_pct"] = 100 * (summary["reserve_cl"] / summary["actual_reserve"] - 1)
+    summary["err_bf_pct"] = 100 * (summary["reserve_bf"] / summary["actual_reserve"] - 1)
 
     pd.set_option("display.float_format", "{:,.1f}".format)
-    pd.set_option("display.width", 200)
+    pd.set_option("display.width", 220)
     pd.set_option("display.max_columns", None)
-    print(f"Arrêté : {valuation_year} | montants en milliers USD\n")
-    print(summary[["reserve_cl", "actual_reserve", "reserve_error_pct", "n_warnings", "n_outliers"]])
+    print(f"Arrêté : {valuation_year} | montants en milliers USD | "
+          f"méthode={method}, tail={tail}, plancher={floor}, "
+          f"fenêtre facteurs={n_fac or 'toutes années'}, "
+          f"a priori BF={res_cfg['prior_method']}\n")
+    print(summary[["actual_reserve", "reserve_cl", "reserve_bf", "err_cl_pct",
+                   "err_bf_pct", "prior_elr", "n_warnings", "n_outliers"]])
+    print("\nErreur absolue moyenne (réserve) : "
+          f"CL = {summary['err_cl_pct'].abs().mean():.1f} % | "
+          f"BF = {summary['err_bf_pct'].abs().mean():.1f} %")
 
     out = Path("data/processed")
     out.mkdir(parents=True, exist_ok=True)
-    summary.to_csv(out / "chain_ladder_paid_summary.csv")
+    summary.to_csv(out / "reserving_summary.csv")
     pd.DataFrame(
         control_log, columns=["entity_code", "check", "severity", "passed", "message"]
     ).to_csv(out / "controls_report.csv", index=False)

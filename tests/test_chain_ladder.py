@@ -84,3 +84,10 @@ def test_raa_reference(raa_triangle):
     res = chain_ladder(raa_triangle)
     assert res.factors[1] == pytest.approx(2.999, abs=1e-3)
     assert res.reserve.sum() == pytest.approx(52135, abs=1)
+
+def test_n_years_uses_only_most_recent_accident_years(small_triangle):
+    f = development_factors(small_triangle, n_years=1)
+    assert f[1] == pytest.approx(168 / 110)    # seule AY 2006 (la plus récente avec lag 2)
+    assert f[2] == pytest.approx(165 / 150)    # une seule observation de toute façon
+    # fenêtre assez large = tous les points
+    assert development_factors(small_triangle, n_years=5)[1] == pytest.approx(318 / 210)

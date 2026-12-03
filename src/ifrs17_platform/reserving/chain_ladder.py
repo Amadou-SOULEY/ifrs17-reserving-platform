@@ -20,7 +20,10 @@ class ChainLadderResult:
 
 
 def development_factors(
-    tri: pd.DataFrame, method: str = "volume", floor: float | None = None
+    tri: pd.DataFrame,
+    method: str = "volume",
+    floor: float | None = None,
+    n_years: int | None = None,
 ) -> pd.Series:
     """Facteurs de développement entre lags consécutifs.
 
@@ -31,6 +34,11 @@ def development_factors(
     floor : valeur plancher des facteurs (ex. 1.0). Un facteur < 1 sur un cumul
     de paiements implique des paiements négatifs futurs, ce qui est rarement
     acceptable ; c'est un choix d'expert à documenter. None = pas de plancher.
+
+    n_years : si renseigné, chaque facteur n'utilise que les n survenances les
+    PLUS RÉCENTES disponibles (ex. 5). Utile quand le rythme de règlement a
+    changé : les anciennes années ne représentent plus le comportement actuel.
+    None = toutes les survenances.
     """
     if method not in ("volume", "simple"):
         raise ValueError(f"Méthode inconnue : {method!r} (attendu 'volume' ou 'simple')")
@@ -41,7 +49,10 @@ def development_factors(
         mask = tri[j].notna() & tri[k].notna()
         if not mask.any():
             raise ValueError(f"Aucune donnée pour estimer le facteur {j}->{k}.")
-        num, den = tri.loc[mask, k], tri.loc[mask, j]
+        rows = tri.index[mask]
+        if n_years is not None:
+            rows = rows[-n_years:]   # index trié : les dernières lignes = les plus récentes
+        num, den = tri.loc[rows, k], tri.loc[rows, j]
         if (den <= 0).any():
             raise ValueError(f"Cumuls nuls ou négatifs au lag {j} : facteur non défini.")
         f = num.sum() / den.sum() if method == "volume" else (num / den).mean()
@@ -74,9 +85,10 @@ def chain_ladder(
     method: str = "volume",
     tail: float = 1.0,
     floor: float | None = None,
+    n_years: int | None = None,
 ) -> ChainLadderResult:
     """Applique le Chain-Ladder à un triangle cumulé (NaN sous la diagonale)."""
-    factors = development_factors(tri, method, floor)
+    factors = development_factors(tri, method, floor, n_years)
     cdf = cumulative_factors(factors, tail)
     latest, lags = latest_diagonal(tri)
 

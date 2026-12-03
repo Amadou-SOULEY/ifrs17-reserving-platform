@@ -4,6 +4,7 @@ import pytest
 
 from ifrs17_platform.reserving.bornhuetter_ferguson import (
     bornhuetter_ferguson,
+    cape_cod_loss_ratio,
     select_prior_loss_ratio,
 )
 from ifrs17_platform.reserving.chain_ladder import chain_ladder, development_factors
@@ -64,3 +65,18 @@ def test_floor_prevents_factor_below_one():
     assert development_factors(t)[2] < 1.0
     assert development_factors(t, floor=1.0)[2] == 1.0
     assert chain_ladder(t, floor=1.0).reserve[2006] == pytest.approx(0.0)
+
+def test_cape_cod_by_hand(tri, premium):
+    cdf1 = (318 / 210) * 1.1
+    expected = (165 + 168 + 120) / (200 * 1.0 + 210 / 1.1 + 220 / cdf1)
+    assert cape_cod_loss_ratio(tri, premium) == pytest.approx(expected)
+
+
+def test_cape_cod_recovers_true_loss_ratio():
+    """Triangle généré par un schéma exact (50 %, 80 %, 100 %) et un S/P de 70 %."""
+    t = pd.DataFrame(
+        [[35.0, 56.0, 70.0], [35.0, 56.0, NAN], [35.0, NAN, NAN]],
+        index=[2005, 2006, 2007], columns=[1, 2, 3],
+    )
+    prem = pd.Series({2005: 100.0, 2006: 100.0, 2007: 100.0})
+    assert cape_cod_loss_ratio(t, prem) == pytest.approx(0.7)
