@@ -9,3 +9,4 @@ data/processed/*
 reports/excel/*
 !**/.gitkeep
 !reports/excel/reference_*.xlsx
+!reports/excel/ifrs17_report_*.xlsx
