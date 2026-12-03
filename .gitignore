@@ -8,3 +8,4 @@ data/raw/*
 data/processed/*
 reports/excel/*
 !**/.gitkeep
+!reports/excel/reference_*.xlsx
