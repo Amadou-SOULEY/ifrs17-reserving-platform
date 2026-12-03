@@ -38,6 +38,10 @@ group:
     EUR: 1.0
     USD: 0.68
     GBP: 1.36
+  
+    # Taux d'ouverture (fin 2006) et moyen (2007) : SIMULÉS
+  fx_opening: {EUR: 1.0, USD: 0.76, GBP: 1.49}
+  fx_average: {EUR: 1.0, USD: 0.73, GBP: 1.46}
   # Courbes de taux par devise : SIMULÉES
   curves:
     USD: {tenors: [1, 2, 3, 5, 7, 10], spot_rates: [0.030, 0.032, 0.034, 0.037, 0.039, 0.041]}
