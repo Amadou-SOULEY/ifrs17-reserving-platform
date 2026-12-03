@@ -8,6 +8,6 @@ reserving:
   method: "volume"         # "volume" ou "simple"
   tail: 1.0                # facteur de queue au-delà du dernier lag
   floor: 1.0               # plancher des facteurs (null = aucun)
-  factor_n_years: null     # facteurs calculés sur les n survenances récentes (null = toutes)
+  factor_n_years: 5     # facteurs calculés sur les n survenances récentes (null = toutes)
   prior_method: "oldest_years"  # a priori BF : "oldest_years" ou "cape_cod"
   prior_n_years: 3         # nb d'années matures (si prior_method = oldest_years)
