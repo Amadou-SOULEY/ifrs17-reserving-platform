@@ -22,6 +22,7 @@ from ifrs17_platform.reserving.bornhuetter_ferguson import (
     select_prior_loss_ratio,
 )
 from ifrs17_platform.reserving.chain_ladder import chain_ladder
+from ifrs17_platform.reserving.mack import mack
 from ifrs17_platform.reserving.triangle import premium_by_accident_year, to_triangle
 
 
@@ -58,6 +59,7 @@ def main() -> None:
                 paid, premium, res_cfg["prior_n_years"], method, tail, floor, n_fac
             )
         bf = bornhuetter_ferguson(paid, premium, elr, method, tail, floor, n_fac)
+        mk = mack(paid, n_fac)   # incertitude de la réserve (sans plancher ni queue)
 
         # 3) Contrôles APRÈS calcul + anomalies
         results += [check_chain_ladder_consistency(cl, tail), check_negative_reserves(cl)]
@@ -74,6 +76,9 @@ def main() -> None:
             "paid_to_date": cl.latest.sum(),
             "reserve_cl": cl.reserve.sum(),
             "reserve_bf": bf.reserve.sum(),
+            "reserve_mack": mk.total_reserve,
+            "mack_se": mk.total_se,
+            "cv_pct": 100 * mk.total_cv,
             "actual_ultimate": actual.sum(),
             "prior_elr": elr,
             "n_warnings": sum((not r.passed) and r.severity == "WARNING" for r in results),
@@ -84,6 +89,8 @@ def main() -> None:
     summary["actual_reserve"] = summary["actual_ultimate"] - summary["paid_to_date"]
     summary["err_cl_pct"] = 100 * (summary["reserve_cl"] / summary["actual_reserve"] - 1)
     summary["err_bf_pct"] = 100 * (summary["reserve_bf"] / summary["actual_reserve"] - 1)
+    # Écart réel standardisé : (réserve réelle - réserve Mack) / erreur standard
+    summary["z_mack"] = (summary["actual_reserve"] - summary["reserve_mack"]) / summary["mack_se"]
 
     pd.set_option("display.float_format", "{:,.1f}".format)
     pd.set_option("display.width", 220)
@@ -94,6 +101,12 @@ def main() -> None:
           f"a priori BF={res_cfg['prior_method']}\n")
     print(summary[["actual_reserve", "reserve_cl", "reserve_bf", "err_cl_pct",
                    "err_bf_pct", "prior_elr", "n_warnings", "n_outliers"]])
+    print("\nIncertitude de Mack (réserve totale par entité) :")
+    print(summary[["reserve_mack", "mack_se", "cv_pct", "z_mack"]])
+    within1 = int((summary["z_mack"].abs() <= 1).sum())
+    within2 = int((summary["z_mack"].abs() <= 1.96).sum())
+    print(f"Réserve réelle à moins de 1 erreur standard : {within1}/{len(summary)} "
+          f"| à moins de 1,96 : {within2}/{len(summary)}")
     print("\nErreur absolue moyenne (réserve) : "
           f"CL = {summary['err_cl_pct'].abs().mean():.1f} % | "
           f"BF = {summary['err_bf_pct'].abs().mean():.1f} %")
