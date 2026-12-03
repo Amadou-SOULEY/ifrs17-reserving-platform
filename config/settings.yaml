@@ -17,3 +17,29 @@ ifrs17:
   # Courbe de taux SIMULÉE (aucune courbe réelle dans le jeu de données)
   tenors: [1, 2, 3, 5, 7, 10]
   spot_rates: [0.030, 0.032, 0.034, 0.037, 0.039, 0.041]
+
+
+group:
+  reporting_currency: "EUR"
+  # Devise par entité : SIMULÉE (le jeu de données est entièrement en USD)
+  entity_currency:
+    43: "USD"
+    671: "EUR"
+    1090: "GBP"
+    1767: "USD"
+    2003: "EUR"
+    3240: "GBP"
+    4839: "USD"
+    6947: "EUR"
+    7080: "GBP"
+    33499: "USD"
+  # Taux de change à l'arrêté : SIMULÉS. 1 unité de devise locale = x EUR
+  fx_closing:
+    EUR: 1.0
+    USD: 0.68
+    GBP: 1.36
+  # Courbes de taux par devise : SIMULÉES
+  curves:
+    USD: {tenors: [1, 2, 3, 5, 7, 10], spot_rates: [0.030, 0.032, 0.034, 0.037, 0.039, 0.041]}
+    EUR: {tenors: [1, 2, 3, 5, 7, 10], spot_rates: [0.025, 0.027, 0.029, 0.032, 0.034, 0.036]}
+    GBP: {tenors: [1, 2, 3, 5, 7, 10], spot_rates: [0.045, 0.046, 0.047, 0.048, 0.049, 0.050]}
