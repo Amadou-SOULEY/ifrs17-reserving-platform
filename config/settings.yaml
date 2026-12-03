@@ -11,3 +11,9 @@ reserving:
   factor_n_years: 5     # facteurs calculés sur les n survenances récentes (null = toutes)
   prior_method: "oldest_years"  # a priori BF : "oldest_years" ou "cape_cod"
   prior_n_years: 3         # nb d'années matures (si prior_method = oldest_years)
+
+ifrs17:
+  confidence_level: 0.75      # niveau de confiance du RA
+  # Courbe de taux SIMULÉE (aucune courbe réelle dans le jeu de données)
+  tenors: [1, 2, 3, 5, 7, 10]
+  spot_rates: [0.030, 0.032, 0.034, 0.037, 0.039, 0.041]
