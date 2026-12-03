@@ -28,3 +28,10 @@ def is_cumulative_monotone(tri: pd.DataFrame) -> bool:
     """Vrai si chaque ligne est croissante (attendu pour des payés cumulés)."""
     diffs = tri.diff(axis=1).iloc[:, 1:]
     return bool((diffs.dropna(how="all").fillna(0) >= -1e-9).all().all())
+
+def premium_by_accident_year(df: pd.DataFrame, entity_code: int) -> pd.Series:
+    """Prime nette acquise par année de survenance (valeur au premier lag)."""
+    sub = df[(df["entity_code"] == entity_code) & (df["dev_lag"] == df["dev_lag"].min())]
+    if sub.empty:
+        raise ValueError(f"Entité {entity_code} absente des données.")
+    return sub.set_index("accident_year")["premium_net"].sort_index()

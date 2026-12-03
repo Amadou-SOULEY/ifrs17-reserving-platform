@@ -19,12 +19,18 @@ class ChainLadderResult:
     projected: pd.DataFrame # triangle complété (carré)
 
 
-def development_factors(tri: pd.DataFrame, method: str = "volume") -> pd.Series:
+def development_factors(
+    tri: pd.DataFrame, method: str = "volume", floor: float | None = None
+) -> pd.Series:
     """Facteurs de développement entre lags consécutifs.
 
     - "volume" : somme des C(i,j+1) / somme des C(i,j) (pondéré par le volume).
     - "simple" : moyenne arithmétique des rapports individuels C(i,j+1)/C(i,j).
     Seules les survenances où les DEUX lags sont observés sont utilisées.
+
+    floor : valeur plancher des facteurs (ex. 1.0). Un facteur < 1 sur un cumul
+    de paiements implique des paiements négatifs futurs, ce qui est rarement
+    acceptable ; c'est un choix d'expert à documenter. None = pas de plancher.
     """
     if method not in ("volume", "simple"):
         raise ValueError(f"Méthode inconnue : {method!r} (attendu 'volume' ou 'simple')")
@@ -38,7 +44,8 @@ def development_factors(tri: pd.DataFrame, method: str = "volume") -> pd.Series:
         num, den = tri.loc[mask, k], tri.loc[mask, j]
         if (den <= 0).any():
             raise ValueError(f"Cumuls nuls ou négatifs au lag {j} : facteur non défini.")
-        factors[j] = num.sum() / den.sum() if method == "volume" else (num / den).mean()
+        f = num.sum() / den.sum() if method == "volume" else (num / den).mean()
+        factors[j] = max(f, floor) if floor is not None else f
     return pd.Series(factors, name="age_to_age")
 
 
@@ -63,10 +70,13 @@ def latest_diagonal(tri: pd.DataFrame) -> tuple[pd.Series, pd.Series]:
 
 
 def chain_ladder(
-    tri: pd.DataFrame, method: str = "volume", tail: float = 1.0
+    tri: pd.DataFrame,
+    method: str = "volume",
+    tail: float = 1.0,
+    floor: float | None = None,
 ) -> ChainLadderResult:
     """Applique le Chain-Ladder à un triangle cumulé (NaN sous la diagonale)."""
-    factors = development_factors(tri, method)
+    factors = development_factors(tri, method, floor)
     cdf = cumulative_factors(factors, tail)
     latest, lags = latest_diagonal(tri)
 
